@@ -1,0 +1,71 @@
+name: AURELIA
+options:
+  bundleIdPrefix: app.aurelia
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+
+targets:
+  AURELIA:
+    type: application
+    platform: iOS
+    sources:
+      - AURELIA
+    info:
+      path: AURELIA/Info.plist
+      properties:
+        CFBundleDevelopmentRegion: "$(DEVELOPMENT_LANGUAGE)"
+        CFBundleDisplayName: AURELIA
+        CFBundleExecutable: "$(EXECUTABLE_NAME)"
+        CFBundleIdentifier: "$(PRODUCT_BUNDLE_IDENTIFIER)"
+        CFBundleInfoDictionaryVersion: "6.0"
+        CFBundleName: "$(PRODUCT_NAME)"
+        CFBundlePackageType: "$(PRODUCT_BUNDLE_PACKAGE_TYPE)"
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        LSRequiresIPhoneOS: true
+        ITSAppUsesNonExemptEncryption: false
+        LSApplicationCategoryType: public.app-category.video
+        UIUserInterfaceStyle: Dark
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+          UISceneConfigurations: {}
+        UILaunchScreen:
+          UIColorName: LaunchBackground
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        NSCameraUsageDescription: 動画の撮影と素材の取り込みにカメラを使います。
+        NSMicrophoneUsageDescription: ナレーションなどの録音にマイクを使います。
+        NSPhotoLibraryUsageDescription: 編集する動画や画像を写真ライブラリから取り込みます。
+        NSPhotoLibraryAddUsageDescription: 書き出した動画を写真ライブラリに保存します。
+        CFBundleURLTypes:
+          - CFBundleURLName: app.aurelia.editor
+            CFBundleURLSchemes:
+              - aurelia
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.aurelia.editor
+        PRODUCT_NAME: AURELIA
+        MARKETING_VERSION: "1.0.0"
+        CURRENT_PROJECT_VERSION: "1"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        SWIFT_VERSION: "5.9"
+        ENABLE_PREVIEWS: NO
+
+schemes:
+  AURELIA:
+    build:
+      targets:
+        AURELIA: all
+    run:
+      config: Release
+    archive:
+      config: Release
