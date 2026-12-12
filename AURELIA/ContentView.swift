@@ -1,3 +1,4 @@
+import AuthenticationServices
 import SwiftUI
 import WebKit
 import UIKit
@@ -10,15 +11,27 @@ import UIKit
 /// import, and a share sheet for exported videos. Site updates apply
 /// automatically, exactly like the Android TWA build.
 enum AureliaConfig {
-    static let homeURL = URL(string: "https://aurelia-eight-tawny.vercel.app/?source=ios-app&appVersion=1.0.0")!
+    static let homeURL = URL(string: "https://aurelia-eight-tawny.vercel.app/?source=ios-app&appVersion=1.0.1")!
     static let homeHost = "aurelia-eight-tawny.vercel.app"
-    static let appVersion = "1.0.0"
+    static let appVersion = "1.0.1"
+    /// Supabase Auth host. The web app starts OAuth by navigating to
+    /// `https://<this host>/auth/v1/authorize?...`; the shell intercepts
+    /// that navigation and runs it in ASWebAuthenticationSession instead,
+    /// because Google blocks OAuth inside embedded web views.
+    static let supabaseAuthHost = "fnxhacjryoefpdyeuyuk.supabase.co"
+    /// Custom-scheme redirect the OAuth flow returns to. This exact URL
+    /// must be listed in Supabase Dashboard → Authentication → URL
+    /// Configuration → Redirect URLs, or Supabase falls back to the Site
+    /// URL and the session never reaches the app.
+    static let authCallbackURL = "aurelia://auth-callback"
+    static let authCallbackScheme = "aurelia"
 }
 
 final class WebViewModel: ObservableObject {
     @Published var isLoading = true
     @Published var loadError: String?
     var reload: (() -> Void)?
+    var handleAuthCallback: ((URL) -> Void)?
 }
 
 struct ContentView: View {
@@ -71,6 +84,11 @@ struct ContentView: View {
             }
         }
         .preferredColorScheme(.dark)
+        .onOpenURL { url in
+            // Fallback path if an aurelia://auth-callback link reaches the
+            // app outside ASWebAuthenticationSession.
+            model.handleAuthCallback?(url)
+        }
     }
 }
 
@@ -105,6 +123,9 @@ struct AureliaWebView: UIViewRepresentable {
         webView.scrollView.contentInsetAdjustmentBehavior = .never
 
         context.coordinator.webView = webView
+        model.handleAuthCallback = { [weak coordinator = context.coordinator] url in
+            coordinator?.handleAuthCallback(url)
+        }
         model.reload = { [weak webView] in
             if webView?.url == nil {
                 webView?.load(URLRequest(url: AureliaConfig.homeURL))
@@ -177,6 +198,7 @@ final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloa
     weak var webView: WKWebView?
     private var downloadFiles: [String: (url: URL, handle: FileHandle)] = [:]
     private var httpDownloadDestinations: [ObjectIdentifier: URL] = [:]
+    private var authSession: ASWebAuthenticationSession?
 
     init(model: WebViewModel) {
         self.model = model
@@ -191,6 +213,14 @@ final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloa
     ) {
         guard let url = navigationAction.request.url else {
             decisionHandler(.cancel)
+            return
+        }
+        // OAuth (Google login) must not run inside WKWebView: Google
+        // rejects embedded web views. Hand the Supabase authorize URL to
+        // ASWebAuthenticationSession, which uses the system browser.
+        if isSupabaseAuthorizeURL(url) {
+            decisionHandler(.cancel)
+            DispatchQueue.main.async { self.startOAuthSession(authorizeURL: url) }
             return
         }
         let scheme = url.scheme?.lowercased() ?? ""
@@ -277,6 +307,74 @@ final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloa
             || host.hasSuffix(".supabase.co")
             || host == "accounts.google.com"
             || host.hasSuffix(".google.com")
+    }
+
+    // MARK: - OAuth via ASWebAuthenticationSession
+
+    private func isSupabaseAuthorizeURL(_ url: URL) -> Bool {
+        url.host == AureliaConfig.supabaseAuthHost && url.path == "/auth/v1/authorize"
+    }
+
+    /// Runs the Supabase OAuth flow in the system browser session.
+    ///
+    /// The web app asks Supabase to redirect back to the site URL, where it
+    /// reads the session from the URL fragment. Inside the app that return
+    /// trip has to land on our custom scheme instead, so `redirect_to` is
+    /// rewritten to `aurelia://auth-callback` (which must be allow-listed
+    /// in the Supabase dashboard). The fragment Supabase returns there is
+    /// then handed to the web view unchanged, so the site's existing
+    /// fragment-parsing login code works as-is — no site change needed.
+    private func startOAuthSession(authorizeURL: URL) {
+        guard authSession == nil else { return }
+        var components = URLComponents(url: authorizeURL, resolvingAgainstBaseURL: false)
+        var queryItems = components?.queryItems ?? []
+        queryItems.removeAll { $0.name == "redirect_to" }
+        queryItems.append(URLQueryItem(name: "redirect_to", value: AureliaConfig.authCallbackURL))
+        components?.queryItems = queryItems
+        guard let url = components?.url else { return }
+
+        let session = ASWebAuthenticationSession(
+            url: url,
+            callbackURLScheme: AureliaConfig.authCallbackScheme
+        ) { [weak self] callbackURL, error in
+            guard let self else { return }
+            self.authSession = nil
+            if let callbackURL {
+                self.handleAuthCallback(callbackURL)
+            }
+            // On cancel/error the web view is still on the login screen,
+            // so the user can retry or use email-code login. Nothing to do.
+            _ = error
+        }
+        session.presentationContextProvider = self
+        // Share Safari's session so an already-signed-in Google account
+        // can be picked with one tap.
+        session.prefersEphemeralWebBrowserSession = false
+        authSession = session
+        if !session.start() {
+            authSession = nil
+        }
+    }
+
+    /// Loads the site with the OAuth result fragment attached, exactly as
+    /// if Supabase had redirected the browser there.
+    func handleAuthCallback(_ url: URL) {
+        guard url.scheme?.lowercased() == AureliaConfig.authCallbackScheme,
+              let callback = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              var home = URLComponents(url: AureliaConfig.homeURL, resolvingAgainstBaseURL: false) else {
+            return
+        }
+        // Success arrives in the fragment; errors may arrive as a query.
+        // The site only parses the fragment, so normalize to that.
+        guard let fragment = callback.percentEncodedFragment ?? callback.percentEncodedQuery,
+              !fragment.isEmpty else {
+            return
+        }
+        home.percentEncodedFragment = fragment
+        guard let target = home.url else { return }
+        DispatchQueue.main.async {
+            self.webView?.load(URLRequest(url: target))
+        }
     }
 
     // MARK: - Downloads (http attachments)
@@ -376,7 +474,9 @@ final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloa
         windowFeatures: WKWindowFeatures
     ) -> WKWebView? {
         if let url = navigationAction.request.url {
-            if let host = url.host, !isInternalHost(host) {
+            if isSupabaseAuthorizeURL(url) {
+                DispatchQueue.main.async { self.startOAuthSession(authorizeURL: url) }
+            } else if let host = url.host, !isInternalHost(host) {
                 UIApplication.shared.open(url)
             } else {
                 webView.load(navigationAction.request)
@@ -453,5 +553,12 @@ final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloa
             }
             presenter.present(viewController, animated: true)
         }
+    }
+}
+
+extension Coordinator: ASWebAuthenticationPresentationContextProviding {
+    func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
+        let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene
+        return scene?.windows.first(where: { $0.isKeyWindow }) ?? UIWindow()
     }
 }
