@@ -11,9 +11,9 @@ import UIKit
 /// import, and a share sheet for exported videos. Site updates apply
 /// automatically, exactly like the Android TWA build.
 enum AureliaConfig {
-    static let homeURL = URL(string: "https://aurelia-eight-tawny.vercel.app/?source=ios-app&appVersion=1.0.2")!
+    static let homeURL = URL(string: "https://aurelia-eight-tawny.vercel.app/?source=ios-app&appVersion=1.0.3")!
     static let homeHost = "aurelia-eight-tawny.vercel.app"
-    static let appVersion = "1.0.2"
+    static let appVersion = "1.0.3"
     /// Supabase Auth host. The web app starts OAuth by navigating to
     /// `https://<this host>/auth/v1/authorize?...`; the shell intercepts
     /// that navigation and runs it in ASWebAuthenticationSession instead,
@@ -105,11 +105,18 @@ struct AureliaWebView: UIViewRepresentable {
         configuration.allowsInlineMediaPlayback = true
         configuration.mediaTypesRequiringUserActionForPlayback = []
         configuration.applicationNameForUserAgent = "AURELIA/\(AureliaConfig.appVersion)"
+        // Always lay out with the mobile viewport. The default
+        // (.recommended) already does this on iPhone, but pinning it keeps
+        // the layout from ever falling back to a desktop-width viewport.
+        configuration.defaultWebpagePreferences.preferredContentMode = .mobile
 
         let userContent = WKUserContentController()
         userContent.add(context.coordinator, name: "aureliaDownload")
         userContent.addUserScript(
             WKUserScript(source: Self.blobDownloadScript, injectionTime: .atDocumentStart, forMainFrameOnly: false)
+        )
+        userContent.addUserScript(
+            WKUserScript(source: Self.inputFontSizeScript, injectionTime: .atDocumentStart, forMainFrameOnly: true)
         )
         configuration.userContentController = userContent
 
@@ -121,6 +128,13 @@ struct AureliaWebView: UIViewRepresentable {
         webView.backgroundColor = UIColor(red: 10 / 255, green: 12 / 255, blue: 17 / 255, alpha: 1)
         webView.scrollView.backgroundColor = webView.backgroundColor
         webView.scrollView.contentInsetAdjustmentBehavior = .never
+        // No page-level pinch zoom: it leaves the layout shifted with the
+        // left edge cut off, and the editor implements its own pinch
+        // gestures (timeline zoom, preview manipulation) in JS, which the
+        // scroll view's pinch recognizer would otherwise steal.
+        webView.scrollView.pinchGestureRecognizer?.isEnabled = false
+        webView.scrollView.maximumZoomScale = 1.0
+        webView.scrollView.bouncesZoom = false
 
         context.coordinator.webView = webView
         model.handleAuthCallback = { [weak coordinator = context.coordinator] url in
@@ -189,6 +203,19 @@ struct AureliaWebView: UIViewRepresentable {
         }
         return originalClick.apply(this, arguments);
       };
+    })();
+    """
+
+    /// iOS auto-zooms the page when a focused input's font-size is under
+    /// 16px, and the zoom (with the left edge cut off) persists after the
+    /// keyboard closes. The site's inputs are 14–15px, so force 16px
+    /// inside the app shell. The site should also fix this in its CSS so
+    /// Safari behaves the same; this keeps the app correct regardless.
+    private static let inputFontSizeScript = """
+    (function () {
+      var style = document.createElement('style');
+      style.textContent = 'input, textarea, select { font-size: 16px !important; }';
+      (document.head || document.documentElement).appendChild(style);
     })();
     """
 }
