@@ -1,0 +1,82 @@
+name: Build unsigned IPA
+
+# Builds AURELIA.ipa (unsigned) on a macOS runner.
+# Users sign it with their own Apple ID via AltStore Classic / SideStore /
+# Sideloadly, so no Apple Developer Program membership or signing secrets
+# are needed here.
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      # The icon PNG is stored base64-encoded so the project can be pushed
+      # through text-only tooling; decode it before generating the project.
+      - name: Restore app icon
+        run: |
+          ICON_DIR="AURELIA/Assets.xcassets/AppIcon.appiconset"
+          if [ ! -f "$ICON_DIR/icon-1024.png" ]; then
+            base64 -D -i "$ICON_DIR/icon-1024.png.b64" -o "$ICON_DIR/icon-1024.png"
+          fi
+          file "$ICON_DIR/icon-1024.png"
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build (unsigned, iphoneos)
+        run: |
+          xcodebuild \
+            -project AURELIA.xcodeproj \
+            -scheme AURELIA \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            build
+
+      - name: Package IPA
+        run: |
+          APP_PATH="build/Build/Products/Release-iphoneos/AURELIA.app"
+          test -d "$APP_PATH"
+          file "$APP_PATH/AURELIA"
+          rm -rf Payload AURELIA.ipa
+          mkdir Payload
+          cp -R "$APP_PATH" Payload/
+          zip -qry AURELIA.ipa Payload
+          ls -lh AURELIA.ipa
+          shasum -a 256 AURELIA.ipa
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AURELIA-unsigned-ipa
+          path: AURELIA.ipa
+          if-no-files-found: error
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v1.0.0"
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then TAG="$GITHUB_REF_NAME"; fi
+          gh release create "$TAG" AURELIA.ipa \
+            --title "AURELIA $TAG (iOS)" \
+            --notes "Unsigned IPA. Install with AltStore Classic / SideStore / Sideloadly using your own Apple ID. See README for the steps and the 7-day refresh note for free Apple IDs." \
+            || gh release upload "$TAG" AURELIA.ipa --clobber
