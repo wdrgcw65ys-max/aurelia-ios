@@ -11,9 +11,9 @@ import UIKit
 /// import, and a share sheet for exported videos. Site updates apply
 /// automatically, exactly like the Android TWA build.
 enum AureliaConfig {
-    static let homeURL = URL(string: "https://aurelia-eight-tawny.vercel.app/?source=ios-app&appVersion=1.0.3")!
+    static let homeURL = URL(string: "https://aurelia-eight-tawny.vercel.app/?source=ios-app&appVersion=1.0.4")!
     static let homeHost = "aurelia-eight-tawny.vercel.app"
-    static let appVersion = "1.0.3"
+    static let appVersion = "1.0.4"
     /// Supabase Auth host. The web app starts OAuth by navigating to
     /// `https://<this host>/auth/v1/authorize?...`; the shell intercepts
     /// that navigation and runs it in ASWebAuthenticationSession instead,

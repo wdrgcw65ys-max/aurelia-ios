@@ -14,7 +14,14 @@ targets:
     info:
       path: AURELIA/Info.plist
       properties:
-        CFBundleDevelopmentRegion: "$(DEVELOPMENT_LANGUAGE)"
+        # Japanese-first app: without this the bundle's development region
+        # defaults to English and iOS system UI (file picker menu:
+        # "Photo Library / Take Photo or Video / Choose Files", share
+        # sheet, permission prompts) renders in English on Japanese devices.
+        CFBundleDevelopmentRegion: ja
+        CFBundleLocalizations:
+          - ja
+          - en
         CFBundleDisplayName: AURELIA
         CFBundleExecutable: "$(EXECUTABLE_NAME)"
         CFBundleIdentifier: "$(PRODUCT_BUNDLE_IDENTIFIER)"
@@ -53,8 +60,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.aurelia.editor
         PRODUCT_NAME: AURELIA
-        MARKETING_VERSION: "1.0.3"
-        CURRENT_PROJECT_VERSION: "4"
+        MARKETING_VERSION: "1.0.4"
+        CURRENT_PROJECT_VERSION: "5"
         TARGETED_DEVICE_FAMILY: "1,2"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         SWIFT_VERSION: "5.9"

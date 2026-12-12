@@ -1,0 +1,5 @@
+/* Japanese localization marker.
+   The app's own strings live in the web app; this folder exists so iOS
+   treats the bundle as localized for Japanese and renders system UI
+   (file picker, share sheet, permission prompts) in Japanese.
+   Usage descriptions are already Japanese in Info.plist. */
