@@ -21,10 +21,10 @@
         {
           "date": "2026-12-12",
           "downloadURL": "https://github.com/wdrgcw65ys-max/aurelia-ios/releases/download/v1.0.0/AURELIA.ipa",
-          "localizedDescription": "ホーム画面アイコン修正、GoogleログインをSafari経由の認証に変更",
+          "localizedDescription": "Googleログイン後に編集画面へ進めるよう修正",
           "minOSVersion": "16.0",
-          "size": 297594,
-          "version": "1.0.1"
+          "size": 298347,
+          "version": "1.0.2"
         }
       ]
     }
