@@ -11,9 +11,9 @@ import UIKit
 /// import, and a share sheet for exported videos. Site updates apply
 /// automatically, exactly like the Android TWA build.
 enum AureliaConfig {
-    static let homeURL = URL(string: "https://aurelia-eight-tawny.vercel.app/?source=ios-app&appVersion=1.0.1")!
+    static let homeURL = URL(string: "https://aurelia-eight-tawny.vercel.app/?source=ios-app&appVersion=1.0.2")!
     static let homeHost = "aurelia-eight-tawny.vercel.app"
-    static let appVersion = "1.0.1"
+    static let appVersion = "1.0.2"
     /// Supabase Auth host. The web app starts OAuth by navigating to
     /// `https://<this host>/auth/v1/authorize?...`; the shell intercepts
     /// that navigation and runs it in ASWebAuthenticationSession instead,
@@ -371,6 +371,20 @@ final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloa
             return
         }
         home.percentEncodedFragment = fragment
+        // The web view is already showing the home URL (the login screen is
+        // the same document), so loading a URL that differs only by the
+        // fragment would be a same-document fragment navigation: the page
+        // never reloads and its init-time fragment parsing never runs,
+        // leaving the user on the login screen. A unique query item forces
+        // a full navigation so the site reads the token on load. The site
+        // ignores unknown query parameters.
+        var queryItems = home.queryItems ?? []
+        queryItems.removeAll { $0.name == "authcb" }
+        queryItems.append(URLQueryItem(
+            name: "authcb",
+            value: String(Int(Date().timeIntervalSince1970))
+        ))
+        home.queryItems = queryItems
         guard let target = home.url else { return }
         DispatchQueue.main.async {
             self.webView?.load(URLRequest(url: target))
