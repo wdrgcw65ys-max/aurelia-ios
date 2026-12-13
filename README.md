@@ -7,7 +7,7 @@ AURELIA（https://aurelia-eight-tawny.vercel.app/）の iPhone / iPad 向けネ�
 
 - Bundle ID: `app.aurelia.editor`
 - 最小 OS: iOS 16.0
-- バージョン: 1.0.4
+- バージョン: 1.0.5
 
 ## 配布方式（重要）
 
