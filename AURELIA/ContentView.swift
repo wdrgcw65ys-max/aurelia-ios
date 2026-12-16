@@ -11,9 +11,9 @@ import UIKit
 /// import, and a share sheet for exported videos. Site updates apply
 /// automatically, exactly like the Android TWA build.
 enum AureliaConfig {
-    static let homeURL = URL(string: "https://aurelia-eight-tawny.vercel.app/?source=ios-app&appVersion=1.0.5")!
+    static let homeURL = URL(string: "https://aurelia-eight-tawny.vercel.app/?source=ios-app&appVersion=1.0.6")!
     static let homeHost = "aurelia-eight-tawny.vercel.app"
-    static let appVersion = "1.0.5"
+    static let appVersion = "1.0.6"
     /// Supabase Auth host. The web app starts OAuth by navigating to
     /// `https://<this host>/auth/v1/authorize?...`; the shell intercepts
     /// that navigation and runs it in ASWebAuthenticationSession instead,
@@ -39,29 +39,30 @@ struct ContentView: View {
 
     var body: some View {
         ZStack {
-            Color(red: 10 / 255, green: 12 / 255, blue: 17 / 255)
+            Color.black
                 .ignoresSafeArea()
 
             AureliaWebView(model: model)
                 .ignoresSafeArea(.container, edges: .bottom)
 
             if model.isLoading && model.loadError == nil {
-                VStack(spacing: 16) {
-                    Text("AURELIA")
-                        .font(.system(size: 28, weight: .light, design: .serif))
-                        .tracking(8)
-                        .foregroundColor(Color(red: 200 / 255, green: 165 / 255, blue: 102 / 255))
+                // Apple-style splash: black background, logo centered,
+                // matching the web splash so there is no visual jump
+                // between the launch screen, this overlay, and the page.
+                VStack(spacing: 28) {
+                    Image("LaunchLogo")
+                        .resizable()
+                        .frame(width: 140, height: 140)
                     ProgressView()
-                        .tint(Color(red: 200 / 255, green: 165 / 255, blue: 102 / 255))
+                        .tint(.white.opacity(0.6))
                 }
             }
 
             if let message = model.loadError {
                 VStack(spacing: 16) {
-                    Text("AURELIA")
-                        .font(.system(size: 24, weight: .light, design: .serif))
-                        .tracking(8)
-                        .foregroundColor(Color(red: 200 / 255, green: 165 / 255, blue: 102 / 255))
+                    Image("LaunchLogo")
+                        .resizable()
+                        .frame(width: 88, height: 88)
                     Text(message)
                         .font(.footnote)
                         .foregroundColor(.white.opacity(0.75))
@@ -73,14 +74,14 @@ struct ContentView: View {
                         model.reload?()
                     }
                     .font(.footnote.weight(.semibold))
-                    .foregroundColor(.black)
+                    .foregroundColor(.white)
                     .padding(.horizontal, 24)
                     .padding(.vertical, 10)
-                    .background(Color(red: 200 / 255, green: 165 / 255, blue: 102 / 255))
-                    .cornerRadius(8)
+                    .background(Color(red: 10 / 255, green: 132 / 255, blue: 255 / 255))
+                    .cornerRadius(999)
                 }
                 .padding(24)
-                .background(Color(red: 10 / 255, green: 12 / 255, blue: 17 / 255))
+                .background(Color.black)
             }
         }
         .preferredColorScheme(.dark)
@@ -125,7 +126,7 @@ struct AureliaWebView: UIViewRepresentable {
         webView.uiDelegate = context.coordinator
         webView.allowsBackForwardNavigationGestures = false
         webView.isOpaque = false
-        webView.backgroundColor = UIColor(red: 10 / 255, green: 12 / 255, blue: 17 / 255, alpha: 1)
+        webView.backgroundColor = UIColor.black
         webView.scrollView.backgroundColor = webView.backgroundColor
         webView.scrollView.contentInsetAdjustmentBehavior = .never
         // No page-level pinch zoom: it leaves the layout shifted with the
