@@ -1,8 +1,19 @@
 {
   "images": [
     {
-      "filename": "LaunchLogo.svg",
-      "idiom": "universal"
+      "filename": "launch-logo@1x.png",
+      "idiom": "universal",
+      "scale": "1x"
+    },
+    {
+      "filename": "launch-logo@2x.png",
+      "idiom": "universal",
+      "scale": "2x"
+    },
+    {
+      "filename": "launch-logo@3x.png",
+      "idiom": "universal",
+      "scale": "3x"
     }
   ],
   "info": {

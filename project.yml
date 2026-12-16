@@ -11,6 +11,14 @@ targets:
     platform: iOS
     sources:
       - AURELIA
+    preBuildScripts:
+      - name: Restore launch logo
+        script: |
+          LOGO_DIR="$SRCROOT/AURELIA/Assets.xcassets/LaunchLogo.imageset"
+          for f in "$LOGO_DIR"/*.png.b64; do
+            base64 -D -i "$f" -o "${f%.b64}"
+          done
+          test -f "$LOGO_DIR/launch-logo@3x.png"
     info:
       path: AURELIA/Info.plist
       properties:
