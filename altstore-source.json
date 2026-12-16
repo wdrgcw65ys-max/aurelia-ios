@@ -16,15 +16,16 @@
       "localizedDescription": "タイムライン編集、テロップ、トランジション、効果音、BGM、4K 書き出しまでブラウザ版と同じ機能を iPhone アプリとして使えます。サイトの更新は自動で反映されます。",
       "name": "AURELIA",
       "subtitle": "プレミアム動画編集",
-      "tintColor": "c8a566",
+      "tintColor": "7c6cff",
       "versions": [
         {
-          "date": "2026-12-12",
-          "downloadURL": "https://github.com/wdrgcw65ys-max/aurelia-ios/releases/download/v1.0.0/AURELIA.ipa",
-          "localizedDescription": "新しいアプリアイコン（青紫グラデーション）に差し替え",
+          "date": "2026-12-16",
+          "downloadURL": "https://aurelia-eight-tawny.vercel.app/download/aurelia.ipa",
+          "localizedDescription": "起動画面を黒地中央ロゴのApple風デザインに変更",
           "minOSVersion": "16.0",
-          "size": 299770,
-          "version": "1.0.5"
+          "size": 1230924,
+          "version": "1.0.6",
+          "buildVersion": "7"
         }
       ]
     }
@@ -35,6 +36,6 @@
   "name": "AURELIA",
   "news": [],
   "subtitle": "AURELIA 公式ソース（AltStore Classic / SideStore 用）",
-  "tintColor": "c8a566",
+  "tintColor": "7c6cff",
   "website": "https://aurelia-eight-tawny.vercel.app/"
 }
