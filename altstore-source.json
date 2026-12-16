@@ -21,11 +21,11 @@
         {
           "date": "2026-12-16",
           "downloadURL": "https://aurelia-eight-tawny.vercel.app/download/aurelia.ipa",
-          "localizedDescription": "起動画面を黒地中央ロゴのApple風デザインに変更",
+          "localizedDescription": "起動画面のロゴ二重表示を修正（中央ロゴ1つ・スピナーなし）",
           "minOSVersion": "16.0",
-          "size": 1230924,
-          "version": "1.0.6",
-          "buildVersion": "7"
+          "size": 1233918,
+          "version": "1.0.7",
+          "buildVersion": "8"
         }
       ]
     }
