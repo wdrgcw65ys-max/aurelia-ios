@@ -11,9 +11,9 @@ import UIKit
 /// import, and a share sheet for exported videos. Site updates apply
 /// automatically, exactly like the Android TWA build.
 enum AureliaConfig {
-    static let homeURL = URL(string: "https://aurelia-eight-tawny.vercel.app/?source=ios-app&appVersion=1.0.6")!
+    static let homeURL = URL(string: "https://aurelia-eight-tawny.vercel.app/?source=ios-app&appVersion=1.0.7")!
     static let homeHost = "aurelia-eight-tawny.vercel.app"
-    static let appVersion = "1.0.6"
+    static let appVersion = "1.0.7"
     /// Supabase Auth host. The web app starts OAuth by navigating to
     /// `https://<this host>/auth/v1/authorize?...`; the shell intercepts
     /// that navigation and runs it in ASWebAuthenticationSession instead,
@@ -29,9 +29,23 @@ enum AureliaConfig {
 
 final class WebViewModel: ObservableObject {
     @Published var isLoading = true
+    /// Native splash overlay. Shown only for the first load; the web
+    /// splash keeps its logo hidden inside the app (splash2), so this
+    /// overlay is the single logo the user sees. It is opaque, exactly
+    /// centered at the launch screen's 140pt size, and fades out when
+    /// the page reports its splash is done (`aureliaSplash` message),
+    /// with timed fallbacks so it can never stick.
+    @Published var splashVisible = true
     @Published var loadError: String?
     var reload: (() -> Void)?
     var handleAuthCallback: ((URL) -> Void)?
+
+    func dismissSplash() {
+        guard splashVisible else { return }
+        withAnimation(.easeOut(duration: 0.28)) {
+            splashVisible = false
+        }
+    }
 }
 
 struct ContentView: View {
@@ -45,17 +59,24 @@ struct ContentView: View {
             AureliaWebView(model: model)
                 .ignoresSafeArea(.container, edges: .bottom)
 
-            if model.isLoading && model.loadError == nil {
-                // Apple-style splash: black background, logo centered,
-                // matching the web splash so there is no visual jump
-                // between the launch screen, this overlay, and the page.
-                VStack(spacing: 28) {
-                    Image("LaunchLogo")
-                        .resizable()
-                        .frame(width: 140, height: 140)
-                    ProgressView()
-                        .tint(.white.opacity(0.6))
+            if model.splashVisible && model.loadError == nil {
+                // Apple-style splash: opaque black, one logo dead-center
+                // at the launch screen's size, no spinner. Opaque so the
+                // web layer underneath can never show a second logo;
+                // centered on the full screen (not the safe area) so it
+                // lines up with UILaunchScreen with no jump.
+                GeometryReader { geo in
+                    ZStack {
+                        Color.black
+                        Image("LaunchLogo")
+                            .resizable()
+                            .frame(width: 140, height: 140)
+                            .position(x: geo.size.width / 2, y: geo.size.height / 2)
+                    }
                 }
+                .ignoresSafeArea()
+                .transition(.opacity)
+                .allowsHitTesting(false)
             }
 
             if let message = model.loadError {
@@ -113,6 +134,7 @@ struct AureliaWebView: UIViewRepresentable {
 
         let userContent = WKUserContentController()
         userContent.add(context.coordinator, name: "aureliaDownload")
+        userContent.add(context.coordinator, name: "aureliaSplash")
         userContent.addUserScript(
             WKUserScript(source: Self.blobDownloadScript, injectionTime: .atDocumentStart, forMainFrameOnly: false)
         )
@@ -227,9 +249,17 @@ final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloa
     private var downloadFiles: [String: (url: URL, handle: FileHandle)] = [:]
     private var httpDownloadDestinations: [ObjectIdentifier: URL] = [:]
     private var authSession: ASWebAuthenticationSession?
+    private var splashFallback: DispatchWorkItem?
 
     init(model: WebViewModel) {
         self.model = model
+        // Absolute fallback: even if navigation never finishes, the
+        // splash overlay must not cover the app forever.
+        let fallback = DispatchWorkItem { [weak model] in
+            model?.dismissSplash()
+        }
+        splashFallback = fallback
+        DispatchQueue.main.asyncAfter(deadline: .now() + 15, execute: fallback)
     }
 
     // MARK: - Navigation
@@ -305,6 +335,16 @@ final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloa
         DispatchQueue.main.async {
             self.model.isLoading = false
             self.model.loadError = nil
+            // The page normally dismisses the splash itself via the
+            // aureliaSplash message when its own splash hides. If that
+            // signal never comes (old cached page, JS failure), fade
+            // the overlay out anyway so it cannot stick or block entry.
+            self.splashFallback?.cancel()
+            let fallback = DispatchWorkItem { [weak self] in
+                self?.model.dismissSplash()
+            }
+            self.splashFallback = fallback
+            DispatchQueue.main.asyncAfter(deadline: .now() + 7, execute: fallback)
         }
     }
 
@@ -324,6 +364,8 @@ final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloa
         }
         DispatchQueue.main.async {
             self.model.isLoading = false
+            self.splashFallback?.cancel()
+            self.model.dismissSplash()
             if self.webView?.url == nil {
                 self.model.loadError = "接続できませんでした。通信環境を確認して、もう一度お試しください。"
             }
@@ -450,6 +492,16 @@ final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloa
     // MARK: - Downloads (blob exports from the editor)
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+        if message.name == "aureliaSplash" {
+            // Page splash finished (editor/login is up): fade the
+            // native logo out over it. No second logo underneath,
+            // because the web splash hides its logo inside the app.
+            DispatchQueue.main.async {
+                self.splashFallback?.cancel()
+                self.model.dismissSplash()
+            }
+            return
+        }
         guard message.name == "aureliaDownload",
               let body = message.body as? [String: Any],
               let kind = body["kind"] as? String else {
